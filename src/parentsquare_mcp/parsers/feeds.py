@@ -68,9 +68,10 @@ def parse_feed_page(soup: BeautifulSoup) -> list[FeedPost]:
     """Parse /schools/{id}/feeds?page=N -> list of FeedPost.
 
     Feed structure:
-      #feeds-list > div.ps-box > div.feed > div#feed_{id} > div.feed-show
-        .feed-title > .subject a span[role=heading]  (title)
-        .feed-metadata > .user-name  (author)
+      #feeds-list > ul.feeds-list > li > div.feed > div#feed_{id}
+        > div.ps-box.feed-show
+        [data-slot=post-header-title] or [role=heading]  (title)
+        [data-slot=post-header-author] or .user-name  (author)
         .feed-metadata > .time-ago[data-timestamp]  (date)
         .description.truncated-text  (summary text)
         .nav-pills li  (actions: Appreciate, Comment, Print, Download All/File)
@@ -83,18 +84,25 @@ def parse_feed_page(soup: BeautifulSoup) -> list[FeedPost]:
         return posts
 
     for ps_box in _post_boxes(feeds_list):
-        feed_id_el = ps_box.find("div", id=re.compile(r"^feed_\d+"))
+        # Older cards wrap the feed ID; current cards put it on the outer div.
+        feed_id_el = ps_box.find("div", id=re.compile(r"^feed_\d+")) or ps_box.find_parent(
+            "div", id=re.compile(r"^feed_\d+")
+        )
         if not feed_id_el:
             continue
 
         feed_id = int(feed_id_el["id"].replace("feed_", ""))
 
         # Title — can be <span> or <div> with role="heading"
-        heading = ps_box.find(attrs={"role": "heading"})
+        heading = ps_box.find(attrs={"role": "heading"}) or ps_box.find(
+            attrs={"data-slot": "post-header-title"}
+        )
         title = heading.get_text(strip=True) if heading else ""
 
         # Author
-        author_el = ps_box.find("a", class_="user-name")
+        author_el = ps_box.find("a", class_="user-name") or ps_box.find(
+            attrs={"data-slot": "post-header-author"}
+        )
         author = author_el.get_text(strip=True) if author_el else ""
 
         # Date — prefer data-timestamp attribute, fall back to text

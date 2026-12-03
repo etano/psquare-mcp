@@ -48,3 +48,22 @@ def test_nested_ps_box_is_not_a_separate_post():
     outer = POST.format(id=5, title="Outer").replace("</div>\n  </div>\n</div>", f"</div>{inner}</div></div>", 1)
     soup = _page(f'<ul class="feeds-list"><li class="feeds-list-item">{outer}</li></ul>')
     assert [p.id for p in parse_feed_page(soup)] == [5]
+
+
+def test_feed_id_outside_new_post_card():
+    soup = _page('''
+      <ul class="feeds-list"><li class="feeds-list-item"><div class="feed">
+        <div id="feed_42"><div class="ps-box feed-show">
+          <h2 data-slot="post-header-title"><a>Winter concert</a></h2>
+          <a data-slot="post-header-author">Teacher</a>
+          <span class="time-ago" data-timestamp="2026-12-01T10:00:00Z"></span>
+          <div class="description">Practice at home.</div>
+        </div></div>
+      </div></li></ul>
+    ''')
+    posts = parse_feed_page(soup)
+    assert len(posts) == 1
+    assert (posts[0].id, posts[0].title, posts[0].author, posts[0].date) == (
+        42, "Winter concert", "Teacher", "2026-12-01T10:00:00Z"
+    )
+    assert posts[0].summary == "Practice at home."
